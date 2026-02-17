@@ -1,5 +1,8 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { validateRequest } from '../middleware/validate.js';
+import { consumoSchema } from '../schemas/pos.js';
+import { broadcast } from '../websocket.js';
 
 const router = Router();
 
@@ -122,7 +125,7 @@ router.get('/cuentas/:id', (req, res) => {
 // ==========================================
 
 // POST /api/pos/consumos — agregar consumo a cuenta
-router.post('/consumos', (req, res) => {
+router.post('/consumos', validateRequest(consumoSchema), (req, res) => {
   const db = getDb();
   const { cuenta_id, producto_id, cantidad, precio_unitario, gerente_clave } = req.body;
 
@@ -174,6 +177,13 @@ router.post('/consumos', (req, res) => {
 
   const id = trx();
   const cuenta = db.prepare('SELECT subtotal, iva, total FROM cuentas WHERE id = ?').get(cuenta_id);
+
+  // Broadcast to kitchen if necessary? Logic usually inside cocina_queue triggers (which we don't have yet from POS directly unless we insert into queue)
+  // But we can validly broadcast stock updates if we want real-time stock
+  if (prod.tipo === 'terminado' && prod.bloquear_sin_stock) {
+    broadcast('stock:update', { producto_id, cantidad: -1 * (cantidad || 1) });
+  }
+
   res.json({ ok: true, consumo_id: id, ...cuenta });
 });
 

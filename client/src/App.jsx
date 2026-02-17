@@ -1,4 +1,5 @@
 import { Routes, Route, NavLink, useLocation } from 'react-router-dom';
+import { useTheme } from './context/ThemeContext.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Mesas from './pages/pos/Mesas.jsx';
 import CuentaDetalle from './pages/pos/CuentaDetalle.jsx';
@@ -80,6 +81,7 @@ const NAV = [
 
 export default function App() {
     const location = useLocation();
+    const { theme, toggleTheme } = useTheme();
 
     return (
         <div className="app-layout">
@@ -113,7 +115,24 @@ export default function App() {
                     ))}
                 </nav>
                 <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid var(--border)', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Compurest Web v5.0 — Stock Inteligente + Fidelización
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                        <span>v5.0 Stocks</span>
+                        <button
+                            onClick={toggleTheme}
+                            style={{
+                                background: 'transparent',
+                                border: '1px solid var(--border)',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                padding: '2px 6px',
+                                color: 'var(--text-primary)'
+                            }}
+                            title={theme === 'light' ? 'Modo Oscuro' : 'Modo Claro'}
+                        >
+                            {theme === 'light' ? '🌙' : '☀️'}
+                        </button>
+                    </div>
+                    Compurest Web — Stock Inteligente
                 </div>
             </aside>
 

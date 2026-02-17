@@ -1,12 +1,14 @@
-import 'dotenv/config';
+import { config } from './config.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { createServer } from 'http';
+import morgan from 'morgan';
 import { getDb } from './db/connection.js';
 import { authMiddleware } from './middleware/auth.js';
 import { initWebSocket, broadcast } from './websocket.js';
+import logger from './logger.js';
 
 // Routes v1
 import posRouter from './routes/pos.js';
@@ -41,7 +43,7 @@ import stockControlRouter from './routes/stock-control.js';
 import fidelizacionRouter from './routes/fidelizacion.js';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = config.port;
 
 // ==========================================
 // SECURITY MIDDLEWARE
@@ -55,8 +57,8 @@ app.use(helmet({
 
 // Rate limiting
 const limiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 60000,
-    max: parseInt(process.env.RATE_LIMIT_MAX) || 200,
+    windowMs: config.rateLimit.windowMs,
+    max: config.rateLimit.max,
     message: { error: 'Demasiadas solicitudes. Intenta de nuevo en un momento.' },
     standardHeaders: true,
     legacyHeaders: false,
@@ -71,7 +73,7 @@ const authLimiter = rateLimit({
 });
 
 // CORS
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5174,http://localhost:5175').split(',');
+const allowedOrigins = config.corsOrigin;
 app.use(cors({
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
@@ -82,6 +84,9 @@ app.use(cors({
     },
     credentials: true
 }));
+
+// Logger middleware
+app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
 
 app.use(express.json({ limit: '5mb' }));
 
@@ -108,7 +113,7 @@ app.get('/api/health', (req, res) => {
         sistema: 'Compurest Web',
         tablas: tableCount.cnt,
         uptime: process.uptime(),
-        env: process.env.NODE_ENV || 'development'
+        env: config.env
     });
 });
 
@@ -186,13 +191,12 @@ app.use((err, req, res, next) => {
     const message = err.message || 'Error interno del servidor';
 
     // Log with timestamp
-    const ts = new Date().toISOString();
-    console.error(`[${ts}] ❌ ${req.method} ${req.path} — ${status}: ${message}`);
-    if (status === 500) console.error(err.stack);
+    logger.error(`${req.method} ${req.path} — ${status}: ${message}`);
+    if (status === 500) logger.error(err.stack);
 
     res.status(status).json({
         error: message,
-        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+        ...(config.env === 'development' && { stack: err.stack })
     });
 });
 
@@ -203,11 +207,11 @@ const server = createServer(app);
 initWebSocket(server);
 
 server.listen(PORT, () => {
-    console.log(`🍽️  Compurest Web Server v5.0 corriendo en http://localhost:${PORT}`);
-    console.log(`📡 API disponible en http://localhost:${PORT}/api`);
-    console.log(`🔌 WebSocket en ws://localhost:${PORT}/ws`);
-    console.log(`🔒 Seguridad: Helmet ✓ | Rate Limit ✓ | JWT Auth ✓`);
-    console.log(`📦 Stock Control: Hard Stop ✓ | Platos 86 ✓ | Ventas Perdidas ✓`);
-    console.log(`⭐ Fidelización: Puntos ✓ | Niveles ✓ | Canje ✓`);
-    console.log(`📱 Apps: admin, client-app, waiter-app, KDS, delivery, compras, costeo, stock`);
+    logger.info(`🍽️  Compurest Web Server v5.0 corriendo en http://localhost:${PORT}`);
+    logger.info(`📡 API disponible en http://localhost:${PORT}/api`);
+    logger.info(`🔌 WebSocket en ws://localhost:${PORT}/ws`);
+    logger.info(`🔒 Seguridad: Helmet ✓ | Rate Limit ✓ | JWT Auth ✓`);
+    logger.info(`📦 Stock Control: Hard Stop ✓ | Platos 86 ✓ | Ventas Perdidas ✓`);
+    logger.info(`⭐ Fidelización: Puntos ✓ | Niveles ✓ | Canje ✓`);
+    logger.info(`📱 Apps: admin, client-app, waiter-app, KDS, delivery, compras, costeo, stock`);
 });

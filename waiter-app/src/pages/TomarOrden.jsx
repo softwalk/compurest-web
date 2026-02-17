@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useWebSocket } from '../context/WebSocketContext.jsx';
 
 export default function TomarOrden({ user }) {
     const { mesaId } = useParams();
@@ -19,6 +20,10 @@ export default function TomarOrden({ user }) {
     const [stockError, setStockError] = useState(null);
     const [gerenteClave, setGerenteClave] = useState('');
 
+    const { lastMessage } = useWebSocket();
+    const [notification, setNotification] = useState(null);
+
+    // Initial load
     useEffect(() => {
         fetch('/api/productos').then(r => r.json()).then(setProductos);
         // Fetch stock availability for badges
@@ -35,6 +40,16 @@ export default function TomarOrden({ user }) {
             }
         });
     }, [mesaId]);
+
+    // WS Notifications
+    useEffect(() => {
+        if (!lastMessage) return;
+        if (lastMessage.type === 'notificacion:mesero') {
+            setNotification(lastMessage.data);
+            // Hide after 5s
+            setTimeout(() => setNotification(null), 5000);
+        }
+    }, [lastMessage]);
 
     // Auto-refresh cuenta every 8s
     useEffect(() => {
@@ -141,6 +156,21 @@ export default function TomarOrden({ user }) {
                     </div>
                 </div>
             </div>
+
+            {notification && (
+                <div style={{
+                    position: 'fixed', top: 20, left: '50%', transform: 'translateX(-50%)',
+                    background: 'var(--accent)', color: 'white', padding: '12px 24px', borderRadius: 50,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.3)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: 10,
+                    animation: 'slideDown 0.3s ease-out'
+                }}>
+                    <span style={{ fontSize: '1.2rem' }}>🔔</span>
+                    <div>
+                        <div style={{ fontWeight: 700 }}>{notification.titulo}</div>
+                        <div style={{ fontSize: '0.8rem' }}>{notification.mensaje}</div>
+                    </div>
+                </div>
+            )}
 
             {cuenta?.consumos?.length > 0 && (
                 <div className="card">

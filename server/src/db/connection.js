@@ -2,9 +2,12 @@ import Database from 'better-sqlite3';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { config } from '../config.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const DB_PATH = join(__dirname, '..', '..', 'compurest.db');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const DB_PATH = config.dbPath;
 
 let db;
 
@@ -48,13 +51,23 @@ function initializeDb() {
   db.exec(schemaV3);
 
   // v4 migration — NotebookLM improvements (stock control, fidelización)
+  // v4 migration — NotebookLM improvements (stock control, fidelización)
   try {
     const schemaV4 = readFileSync(join(__dirname, 'schema-v4.sql'), 'utf-8');
     db.exec(schemaV4);
   } catch (e) {
-    // ALTERs will fail if columns already exist — that's OK
     if (!e.message.includes('duplicate column')) {
       console.warn('⚠️ Schema v4 partial:', e.message);
+    }
+  }
+
+  // v5 migration — Real Authentication (password_hash)
+  try {
+    const schemaV5 = readFileSync(join(__dirname, 'schema-v5.sql'), 'utf-8');
+    db.exec(schemaV5);
+  } catch (e) {
+    if (!e.message.includes('duplicate column')) {
+      console.warn('⚠️ Schema v5 partial:', e.message);
     }
   }
 }

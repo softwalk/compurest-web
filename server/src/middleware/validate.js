@@ -1,32 +1,26 @@
-/**
- * Zod Validation Middleware Factory
- * Usage: router.post('/something', validate(mySchema), handler)
- */
-export function validate(schema) {
-    return (req, res, next) => {
-        const result = schema.safeParse(req.body);
-        if (!result.success) {
-            const errors = result.error.issues.map(i => `${i.path.join('.')}: ${i.message}`);
-            return res.status(400).json({ error: 'Datos inválidos', detalles: errors });
-        }
-        req.validated = result.data;
-        next();
-    };
-}
+import { z } from 'zod';
 
 /**
- * Validate query params
+ * Middleware to validate request body against a Zod schema
+ * @param {z.ZodSchema} schema 
  */
-export function validateQuery(schema) {
-    return (req, res, next) => {
-        const result = schema.safeParse(req.query);
-        if (!result.success) {
-            const errors = result.error.issues.map(i => `${i.path.join('.')}: ${i.message}`);
-            return res.status(400).json({ error: 'Parámetros inválidos', detalles: errors });
-        }
-        req.validatedQuery = result.data;
+export const validateRequest = (schema) => async (req, res, next) => {
+    try {
+        const validated = await schema.parseAsync(req.body);
+        req.body = validated; // Replace body with validated/stripped data
         next();
-    };
-}
+    } catch (error) {
+        if (error instanceof z.ZodError) {
+            console.log('🔍 Zod Error:', JSON.stringify(error, null, 2));
+            // ZodError issues, sometimes issues is the array
+            const issues = error.errors || error.issues || [];
+            const details = issues.map(e => `${e.path.join('.')}: ${e.message}`);
 
-export default validate;
+            return res.status(400).json({
+                error: 'Datos inválidos',
+                details
+            });
+        }
+        next(error);
+    }
+};

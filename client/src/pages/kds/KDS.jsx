@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useWebSocket } from '../../context/WebSocketContext.jsx';
 import api from '../../api/client.js';
 
 export default function KDS() {
@@ -12,11 +13,22 @@ export default function KDS() {
         api.get('/cocina/tiempos').then(setTiempos).catch(() => { });
     }, [filtro]);
 
+    const { lastMessage } = useWebSocket();
+
     useEffect(() => {
         load();
-        const interval = setInterval(load, 5000);
+        // Fallback polling every 30s
+        const interval = setInterval(load, 30000);
         return () => clearInterval(interval);
     }, [load]);
+
+    // Listen for WS events
+    useEffect(() => {
+        if (!lastMessage) return;
+        if (lastMessage.type === 'kds:new' || lastMessage.type === 'kds:update') {
+            load();
+        }
+    }, [lastMessage, load]);
 
     const cambiarEstado = async (id, estado) => {
         await api.put(`/cocina/${id}/estado`, { estado });

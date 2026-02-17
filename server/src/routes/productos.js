@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { validateRequest } from '../middleware/validate.js';
+import { productSchema, productUpdateSchema } from '../schemas/product.js';
 
 const router = Router();
 
@@ -40,7 +42,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/productos
-router.post('/', (req, res) => {
+router.post('/', validateRequest(productSchema), (req, res) => {
     const db = getDb();
     const { clave, descripcion, grupo_id, tipo, unidad, precio_venta, costo_unitario, punto_reorden, area_produccion, porciones } = req.body;
     try {
@@ -56,7 +58,7 @@ router.post('/', (req, res) => {
 });
 
 // PUT /api/productos/:id
-router.put('/:id', (req, res) => {
+router.put('/:id', validateRequest(productUpdateSchema), (req, res) => {
     const db = getDb();
     const fields = ['descripcion', 'grupo_id', 'tipo', 'unidad', 'precio_venta', 'costo_unitario', 'punto_reorden', 'area_produccion', 'porciones', 'activo'];
     const sets = []; const vals = [];

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { broadcast } from '../websocket.js';
 
 const router = Router();
 
@@ -36,12 +37,21 @@ router.put('/:id/estado', (req, res) => {
             if (item) {
                 db.prepare(`INSERT INTO notificaciones (destinatario_tipo, titulo, mensaje, tipo, datos_json) VALUES ('mesero', ?, ?, 'alerta', ?)`)
                     .run(`🔔 Orden lista — Mesa ${item.mesa_numero || 'Delivery'}`, 'Recoger en cocina', JSON.stringify({ cocina_id: req.params.id }));
+
+                // Notify Waiter App
+                broadcast('notificacion:mesero', {
+                    titulo: `🔔 Orden lista — Mesa ${item.mesa_numero || 'Delivery'}`,
+                    mensaje: 'Recoger en cocina',
+                    tipo: 'alerta'
+                });
             }
         } else if (estado === 'entregado') {
             db.prepare("UPDATE cocina_queue SET estado = 'entregado', entregado_en = datetime('now','localtime') WHERE id = ?").run(req.params.id);
         } else {
             db.prepare('UPDATE cocina_queue SET estado = ? WHERE id = ?').run(estado, req.params.id);
         }
+
+        broadcast('kds:update', { id: req.params.id, estado });
 
         res.json({ ok: true });
     } catch (err) {
@@ -78,6 +88,16 @@ router.post('/', (req, res) => {
 
         db.prepare(`INSERT INTO notificaciones (destinatario_tipo, titulo, mensaje, tipo) VALUES ('cocina', ?, ?, 'alerta')`)
             .run(`Nueva comanda — Mesa ${mesa_numero || '?'}`, `${items.length} items`);
+
+        broadcast('kds:new', {
+            id: result.lastInsertRowid,
+            mesa_numero,
+            items,
+            mesero_nombre,
+            prioridad,
+            area,
+            created_at: new Date().toISOString()
+        });
 
         res.json({ ok: true, id: result.lastInsertRowid });
     } catch (err) {

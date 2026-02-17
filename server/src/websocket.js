@@ -1,4 +1,5 @@
 import { WebSocketServer } from 'ws';
+import logger from './logger.js';
 
 let wss = null;
 
@@ -40,7 +41,7 @@ export function initWebSocket(server) {
 
     wss.on('close', () => clearInterval(interval));
 
-    console.log('🔌 WebSocket server activo en /ws');
+    logger.info('🔌 WebSocket server activo en /ws');
     return wss;
 }
 
