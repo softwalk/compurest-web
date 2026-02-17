@@ -7,6 +7,7 @@ export default function TomarOrden({ user }) {
     const [mesas, setMesas] = useState([]);
     const [mesa, setMesa] = useState(null);
     const [productos, setProductos] = useState([]);
+    const [stockInfo, setStockInfo] = useState({});
     const [search, setSearch] = useState('');
     const [orden, setOrden] = useState([]);
     const [cuenta, setCuenta] = useState(null);
@@ -14,10 +15,18 @@ export default function TomarOrden({ user }) {
     const [formaPago, setFormaPago] = useState(1);
     const [propinaPct, setPropinaPct] = useState(0);
     const [propinaCustom, setPropinaCustom] = useState('');
-    const [propinaMode, setPropinaMode] = useState('pct'); // 'pct' or 'custom'
+    const [propinaMode, setPropinaMode] = useState('pct');
+    const [stockError, setStockError] = useState(null);
+    const [gerenteClave, setGerenteClave] = useState('');
 
     useEffect(() => {
         fetch('/api/productos').then(r => r.json()).then(setProductos);
+        // Fetch stock availability for badges
+        fetch('/api/stock-control/disponibilidad').then(r => r.json()).then(data => {
+            const map = {};
+            (data.productos || []).forEach(p => { map[p.id] = p; });
+            setStockInfo(map);
+        }).catch(() => { });
         fetch('/api/pos/mesas').then(r => r.json()).then(data => {
             setMesas(data.filter(m => m.estado === 'ocupada'));
             if (mesaId) {
@@ -43,12 +52,26 @@ export default function TomarOrden({ user }) {
         });
     };
 
-    const addItem = async (prod) => {
+    const addItem = async (prod, overrideClave) => {
         if (!cuenta) return;
-        await fetch('/api/pos/consumos', {
+        const si = stockInfo[prod.id];
+        // Frontend-side block for 86'd items
+        if (si?.suspendido_86) {
+            setStockError({ producto: prod.descripcion, motivo: '86', mensaje: `🚫 ${prod.descripcion} está marcado como 86 (${si.suspendido_86_motivo || 'Agotado'})` });
+            return;
+        }
+        const body = { cuenta_id: cuenta.id, producto_id: prod.id, cantidad: 1 };
+        if (overrideClave) body.gerente_clave = overrideClave;
+        const res = await fetch('/api/pos/consumos', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cuenta_id: cuenta.id, producto_id: prod.id, cantidad: 1 })
+            body: JSON.stringify(body)
         });
+        if (res.status === 409) {
+            const err = await res.json();
+            setStockError({ producto: prod.descripcion, motivo: err.motivo, mensaje: err.error, requiere_autorizacion: err.requiere_autorizacion, producto_id: prod.id });
+            return;
+        }
+        if (!res.ok) return;
         await fetch('/api/cocina', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -57,8 +80,8 @@ export default function TomarOrden({ user }) {
                 mesero_nombre: user.nombre
             })
         });
-        const res = await fetch(`/api/pos/cuentas/${cuenta.id}`).then(r => r.json());
-        setCuenta(res);
+        const cuentaRes = await fetch(`/api/pos/cuentas/${cuenta.id}`).then(r => r.json());
+        setCuenta(cuentaRes);
     };
 
     const calcPropina = () => {
@@ -141,18 +164,33 @@ export default function TomarOrden({ user }) {
             </div>
 
             <div>
-                {filteredProds.map(p => (
-                    <div key={p.id} className="product-list-item" onClick={() => addItem(p)}>
-                        <div>
-                            <div className="prod-name">{p.descripcion}</div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{p.clave}</div>
+                {filteredProds.map(p => {
+                    const si = stockInfo[p.id];
+                    const es86 = si?.suspendido_86;
+                    const esAgotado = si?.estado_stock === 'agotado';
+                    const esCritico = si?.estado_stock === 'critico';
+                    return (
+                        <div key={p.id} className="product-list-item" onClick={() => !es86 && addItem(p)}
+                            style={{ opacity: es86 ? 0.4 : 1, cursor: es86 ? 'not-allowed' : 'pointer' }}>
+                            <div>
+                                <div className="prod-name">
+                                    {es86 && '⛔ '}{p.descripcion}
+                                    {es86 && <span style={{ fontSize: '0.65rem', color: 'var(--danger)', marginLeft: 6, fontWeight: 700 }}>86</span>}
+                                    {esAgotado && !es86 && <span style={{ fontSize: '0.65rem', color: 'var(--danger)', marginLeft: 6, fontWeight: 700 }}>AGOTADO</span>}
+                                    {esCritico && <span style={{ fontSize: '0.65rem', color: 'var(--warning)', marginLeft: 6, fontWeight: 700 }}>⚠ BAJO</span>}
+                                </div>
+                                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                                    {p.clave}
+                                    {si?.porciones_disponibles != null && !es86 && <span> · {si.porciones_disponibles} porciones</span>}
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <span className="prod-price">${p.precio_venta.toFixed(2)}</span>
+                                {!es86 && <span style={{ color: 'var(--success)', fontSize: '1.5rem', fontWeight: 700 }}>+</span>}
+                            </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <span className="prod-price">${p.precio_venta.toFixed(2)}</span>
-                            <span style={{ color: 'var(--success)', fontSize: '1.5rem', fontWeight: 700 }}>+</span>
-                        </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
 
             {/* Cobrar modal with tip percentage options */}
@@ -228,6 +266,36 @@ export default function TomarOrden({ user }) {
                         </div>
                         <div className="modal-footer">
                             <button className="btn btn-success" onClick={handleCobrar}>✅ Confirmar Cobro — ${((cuenta.total || 0) + calcPropina()).toFixed(2)}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Stock error / 86 modal */}
+            {stockError && (
+                <div className="modal-overlay" onClick={() => { setStockError(null); setGerenteClave(''); }}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-handle" />
+                        <div className="modal-header">
+                            <h3>⚠️ Stock</h3>
+                            <button className="btn-icon" onClick={() => { setStockError(null); setGerenteClave(''); }}>✕</button>
+                        </div>
+                        <div className="modal-body" style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: '3rem', marginBottom: 12 }}>{stockError.motivo === '86' ? '⛔' : '📦'}</div>
+                            <p style={{ fontWeight: 600, marginBottom: 8 }}>{stockError.producto}</p>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{stockError.mensaje}</p>
+                            {stockError.requiere_autorizacion && (
+                                <div style={{ marginTop: 16 }}>
+                                    <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: 6 }}>Clave de gerente para sobregiro</label>
+                                    <input type="password" placeholder="Código de gerente" value={gerenteClave} onChange={e => setGerenteClave(e.target.value)}
+                                        style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '2px solid var(--glass-border)', background: 'var(--glass)', color: 'var(--text-primary)', fontSize: '0.9rem', boxSizing: 'border-box' }} />
+                                    <button className="btn btn-warning" style={{ marginTop: 10, width: '100%' }}
+                                        disabled={!gerenteClave}
+                                        onClick={() => { const pid = stockError.producto_id; setStockError(null); addItem({ id: pid, descripcion: stockError.producto }, gerenteClave); setGerenteClave(''); }}>
+                                        🔓 Autorizar Sobregiro
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -17,6 +17,10 @@ import Tablas from './pages/tablas/Tablas.jsx';
 import KDS from './pages/kds/KDS.jsx';
 import Reservaciones from './pages/reservaciones/Reservaciones.jsx';
 import DeliveryAdmin from './pages/delivery/DeliveryAdmin.jsx';
+import ComprasAdmin from './pages/compras/ComprasAdmin.jsx';
+import Costeo from './pages/costeo/Costeo.jsx';
+import Comparativo from './pages/reportes/Comparativo.jsx';
+import StockControl from './pages/StockControl.jsx';
 
 const NAV = [
     {
@@ -42,6 +46,7 @@ const NAV = [
     {
         section: 'Operaciones', items: [
             { to: '/inventario', icon: '📊', label: 'Inventarios' },
+            { to: '/compras', icon: '🛒', label: 'Compras' },
             { to: '/personal', icon: '👤', label: 'Personal' },
             { to: '/finanzas', icon: '💰', label: 'Finanzas' },
         ]
@@ -51,6 +56,17 @@ const NAV = [
             { to: '/kds', icon: '🍳', label: 'KDS — Cocina' },
             { to: '/reservaciones', icon: '📅', label: 'Reservaciones' },
             { to: '/delivery', icon: '🛵', label: 'Delivery' },
+        ]
+    },
+    {
+        section: 'Análisis', items: [
+            { to: '/costeo', icon: '🧮', label: 'Costeo y Food Cost' },
+            { to: '/comparativo', icon: '📊', label: 'Comparativo Ventas' },
+        ]
+    },
+    {
+        section: 'Inteligencia v5', items: [
+            { to: '/stock-control', icon: '📦', label: 'Control de Stock' },
         ]
     },
     {
@@ -97,7 +113,7 @@ export default function App() {
                     ))}
                 </nav>
                 <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid var(--border)', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Compurest Web v2.0 — Apps Móviles + KDS
+                    Compurest Web v5.0 — Stock Inteligente + Fidelización
                 </div>
             </aside>
 
@@ -122,6 +138,10 @@ export default function App() {
                     <Route path="/kds" element={<KDS />} />
                     <Route path="/reservaciones" element={<Reservaciones />} />
                     <Route path="/delivery" element={<DeliveryAdmin />} />
+                    <Route path="/compras" element={<ComprasAdmin />} />
+                    <Route path="/costeo" element={<Costeo />} />
+                    <Route path="/comparativo" element={<Comparativo />} />
+                    <Route path="/stock-control" element={<StockControl />} />
                 </Routes>
             </main>
         </div>

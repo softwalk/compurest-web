@@ -20,7 +20,16 @@ export default function Delivery() {
     useEffect(() => {
         fetch('/api/delivery/zonas').then(r => r.json()).then(setZonas);
         if (cart.length === 0) {
-            fetch('/api/productos').then(r => r.json()).then(d => setProductos(d.filter(p => p.tipo === 'terminado')));
+            // Use stock-aware menu so customers can't order unavailable items
+            fetch('/api/stock-control/menu-disponible').then(r => r.json()).then(data => {
+                const allProds = [];
+                Object.entries(data.menu || {}).forEach(([grupo, items]) => {
+                    items.forEach(item => allProds.push({ ...item, descripcion: item.nombre, tipo: 'terminado' }));
+                });
+                setProductos(allProds);
+            }).catch(() => {
+                fetch('/api/productos').then(r => r.json()).then(d => setProductos(d.filter(p => p.tipo === 'terminado')));
+            });
         }
     }, []);
 
@@ -87,8 +96,8 @@ export default function Delivery() {
                         <div key={p.id} className="product-card">
                             <div className="product-image">🍽️</div>
                             <div className="product-info">
-                                <h4>{p.descripcion}</h4>
-                                <div className="product-price">${p.precio_venta.toFixed(2)}</div>
+                                <h4>{p.descripcion || p.nombre}</h4>
+                                <div className="product-price">${(p.precio_venta || p.precio || 0).toFixed(2)}</div>
                             </div>
                             <div className="product-actions">
                                 <button className="btn-icon" onClick={() => addToCart(p)}>+</button>

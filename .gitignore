@@ -1,8 +1,33 @@
-node_modules
-.DS_Store
-dist
+# Dependencies
+node_modules/
+
+# Environment
 .env
-db/*.db
-compurest-web/server/db/compurest.db
-server/compurest.db
-.gemini
+.env.local
+.env.production
+
+# Database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs
+logs/
+*.log
+
+# Build artifacts
+client/dist/
+client-app/dist/
+waiter-app/dist/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Chrome profiles (NotebookLM MCP)
+chrome_profile_notebooklm/

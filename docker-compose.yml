@@ -1,0 +1,28 @@
+# Compurest Web — Docker Compose
+version: '3.8'
+
+services:
+  compurest:
+    build: .
+    container_name: compurest-web
+    ports:
+      - "3001:3001"
+    volumes:
+      - compurest-data:/app/data
+      - compurest-logs:/app/logs
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - JWT_SECRET=${JWT_SECRET:-compurest_secret_change_me}
+      - JWT_EXPIRES_IN=8h
+      - CORS_ORIGIN=http://localhost:5173,http://localhost:5174
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:3001/api/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  compurest-data:
+  compurest-logs:

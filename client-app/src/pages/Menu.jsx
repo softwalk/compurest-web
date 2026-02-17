@@ -12,10 +12,22 @@ export default function Menu() {
     const [detalle, setDetalle] = useState(null);
 
     useEffect(() => {
-        fetch(`${API}/productos`).then(r => r.json()).then(data => {
-            setProductos(data.filter(p => p.tipo === 'terminado'));
+        // Use stock-aware menu endpoint that auto-filters 86'd and out-of-stock items
+        fetch(`${API}/stock-control/menu-disponible`).then(r => r.json()).then(data => {
+            // Flatten grouped menu into product list
+            const allProds = [];
+            Object.entries(data.menu || {}).forEach(([grupo, items]) => {
+                items.forEach(item => allProds.push({ ...item, grupo_nombre: grupo, descripcion: item.nombre }));
+            });
+            setProductos(allProds);
+            // Build pseudo-grupos from menu keys
+            const glist = Object.keys(data.menu || {}).map((name, i) => ({ id: name, nombre: name }));
+            setGrupos(glist);
+        }).catch(() => {
+            // Fallback to raw API
+            fetch(`${API}/productos`).then(r => r.json()).then(data => setProductos(data.filter(p => p.tipo === 'terminado')));
+            fetch(`${API}/tablas/grupos`).then(r => r.json()).then(setGrupos);
         });
-        fetch(`${API}/tablas/grupos`).then(r => r.json()).then(setGrupos);
     }, []);
 
     const addToCart = (prod, qty = 1, mods = []) => {
@@ -33,7 +45,7 @@ export default function Menu() {
     const cartTotal = cart.reduce((s, c) => s + c.precio_final * c.qty, 0);
     const cartCount = cart.reduce((s, c) => s + c.qty, 0);
 
-    const filtered = filtro ? productos.filter(p => p.grupo_id === filtro) : productos;
+    const filtered = filtro ? productos.filter(p => p.grupo_nombre === filtro || p.grupo_id === filtro) : productos;
 
     const emojis = { 'BEBIDAS': '🍹', 'PLATILLOS': '🍽️', 'POSTRES': '🍰', 'ENTRADAS': '🥗' };
     const getEmoji = (g) => emojis[g?.toUpperCase()] || '🍴';
@@ -59,9 +71,9 @@ export default function Menu() {
                     <div key={p.id} className="product-card" onClick={() => setDetalle(p)}>
                         <div className="product-image">{getEmoji(grupos.find(g => g.id === p.grupo_id)?.nombre)}</div>
                         <div className="product-info">
-                            <h4>{p.descripcion}</h4>
-                            <div className="product-desc">{p.clave} · {p.unidad}</div>
-                            <div className="product-price">${p.precio_venta.toFixed(2)}</div>
+                            <h4>{p.descripcion || p.nombre}</h4>
+                            <div className="product-desc">{p.clave} {p.unidad ? `· ${p.unidad}` : ''}</div>
+                            <div className="product-price">${(p.precio_venta || p.precio || 0).toFixed(2)}</div>
                         </div>
                         <div className="product-actions">
                             <button className="btn-icon" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
@@ -99,10 +111,10 @@ function ProductDetail({ product, onAdd, onClose }) {
     const [availMods, setAvailMods] = useState([]);
 
     useEffect(() => {
-        fetch(`/api/qr/QR-M01-A7X9/menu`).then(r => r.json()).then(data => {
-            const p = data.productos.find(pr => pr.id === product.id);
-            if (p?.modificadores) setAvailMods(p.modificadores);
-        }).catch(() => { });
+        // Graceful: try to load modifiers but don't break if endpoint unavailable
+        if (product.modificadores) {
+            setAvailMods(product.modificadores);
+        }
     }, [product.id]);
 
     const toggleMod = (mod) => {

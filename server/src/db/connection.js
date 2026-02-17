@@ -42,6 +42,21 @@ function initializeDb() {
     db.exec(seedV2);
     console.log('🌱 Datos iniciales v2 insertados (QR, zonas entrega, modificadores)');
   }
+
+  // v3 migration — always run (idempotent with IF NOT EXISTS)
+  const schemaV3 = readFileSync(join(__dirname, 'schema-v3.sql'), 'utf-8');
+  db.exec(schemaV3);
+
+  // v4 migration — NotebookLM improvements (stock control, fidelización)
+  try {
+    const schemaV4 = readFileSync(join(__dirname, 'schema-v4.sql'), 'utf-8');
+    db.exec(schemaV4);
+  } catch (e) {
+    // ALTERs will fail if columns already exist — that's OK
+    if (!e.message.includes('duplicate column')) {
+      console.warn('⚠️ Schema v4 partial:', e.message);
+    }
+  }
 }
 
 export default getDb;
